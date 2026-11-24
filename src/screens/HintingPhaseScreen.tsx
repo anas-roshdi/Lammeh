@@ -9,6 +9,7 @@ import {
     Animated
 } from 'react-native';
 import { ArrowLeft, Vote, Eye, EyeOff, Lightbulb, ChevronRight } from 'lucide-react-native';
+import { shuffle } from '../utils/shuffle';
 
 // Import central state and database services
 import { useGame } from '../context/GameContext';
@@ -49,8 +50,8 @@ export default function HintingPhaseScreen({ navigation }: any) {
     // Shuffle players randomly when the component mounts or players list changes
     useEffect(() => {
         if (players && players.length > 0) {
-            // Create a copy of the array and shuffle it using Math.random
-            const randomized = [...players].sort(() => Math.random() - 0.5);
+            // Shuffle players randomly using Fisher-Yates via the shuffle utility
+            const randomized = shuffle(players);
             setShuffledPlayers(randomized);
         } else {
             setShuffledPlayers(["لاعب غير معروف"]);

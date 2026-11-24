@@ -15,9 +15,18 @@ export interface Word {
     word: string;
 }
 
-const DB_NAME = 'lammeh_v14.db';
+// Bump this constant whenever the bundled lammeh.db asset is updated.
+// The value must match the PRAGMA user_version set inside the .db file.
+const DB_VERSION = 14;
+const DB_NAME = 'lammeh.db';
+
 let cachedDbInstance: SQLite.SQLiteDatabase | null = null;
 
+/**
+ * Copies the bundled asset database to the device's local SQLite directory,
+ * replacing any outdated version detected via PRAGMA user_version.
+ * Also cleans up legacy lammeh_v*.db files left by older app versions.
+ */
 export const initDB = async (): Promise<SQLite.SQLiteDatabase | null> => {
     try {
         if (cachedDbInstance) {
@@ -27,38 +36,78 @@ export const initDB = async (): Promise<SQLite.SQLiteDatabase | null> => {
         const dbDir = `${FileSystem.documentDirectory}SQLite/`;
         const dbPath = `${dbDir}${DB_NAME}`;
 
+        // Ensure the SQLite directory exists
         const dirInfo = await FileSystem.getInfoAsync(dbDir);
         if (!dirInfo.exists) {
             await FileSystem.makeDirectoryAsync(dbDir, { intermediates: true });
         }
 
-        const dbInfo = await FileSystem.getInfoAsync(dbPath);
-        if (!dbInfo.exists) {
-            const asset = Asset.fromModule(require('../../assets/db/lammeh_v14.db'));
+        // Helper: copy the bundled asset to dbPath (overwrites if present)
+        const copyAsset = async (): Promise<void> => {
+            const asset = Asset.fromModule(require('../../assets/db/lammeh.db'));
             await asset.downloadAsync();
-
             await FileSystem.copyAsync({
                 from: asset.localUri || asset.uri,
                 to: dbPath,
             });
-            console.log('Database v14 copied to local storage successfully.');
+            console.log(`[DB] Asset copied to local storage (target version: ${DB_VERSION}).`);
+        };
+
+        const dbInfo = await FileSystem.getInfoAsync(dbPath);
+
+        if (!dbInfo.exists) {
+            // First install — copy fresh from assets
+            await copyAsset();
+        } else {
+            // File exists — open temporarily to read PRAGMA user_version
+            const nativeDirCheck = dbDir.replace('file://', '');
+            const tempDb = await SQLite.openDatabaseAsync(DB_NAME, {}, nativeDirCheck);
+            const versionRow = await tempDb.getFirstAsync<{ user_version: number }>(
+                'PRAGMA user_version'
+            );
+            const installedVersion = versionRow?.user_version ?? 0;
+            console.log(`[DB] Installed version: ${installedVersion}, required: ${DB_VERSION}`);
+
+            if (installedVersion < DB_VERSION) {
+                // Outdated — close the stale connection and replace the file
+                await tempDb.closeAsync();
+                await copyAsset();
+                console.log('[DB] Outdated database replaced with new asset.');
+            } else {
+                // Up-to-date — reuse the already-opened connection
+                cachedDbInstance = tempDb;
+                console.log('[DB] Database is current, reusing open connection.');
+                return cachedDbInstance;
+            }
+        }
+
+        // Remove legacy lammeh_v*.db files left by previous app versions
+        try {
+            const dirContents = await FileSystem.readDirectoryAsync(dbDir);
+            const legacyFiles = dirContents.filter(
+                (name) => /^lammeh_v\d+\.db$/.test(name)
+            );
+            await Promise.all(
+                legacyFiles.map((name) => {
+                    console.log(`[DB] Deleting legacy file: ${name}`);
+                    return FileSystem.deleteAsync(`${dbDir}${name}`, { idempotent: true });
+                })
+            );
+        } catch (cleanupError) {
+            // Non-fatal: missing legacy files are fine
+            console.warn('[DB] Legacy file cleanup skipped:', cleanupError);
         }
 
         // Strip 'file://' prefix so Android native SQLite can resolve the directory
         const nativeDir = dbDir.replace('file://', '');
 
-        // Pass nativeDir as the 3rd argument to open the database from the copied location
+        // Open the final (freshly copied or verified) database
         cachedDbInstance = await SQLite.openDatabaseAsync(DB_NAME, {}, nativeDir);
-
-        // Verify tables loaded from the copied database
-        const tables = await cachedDbInstance.getAllAsync<{ name: string }>(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        );
-        console.log('--- TABLES DETECTED ---', tables);
+        console.log('[DB] Database ready.');
 
         return cachedDbInstance;
     } catch (error) {
-        console.error('--- DATABASE INIT ERROR ---', error);
+        console.error('[DB] --- DATABASE INIT ERROR ---', error);
         return null;
     }
 };

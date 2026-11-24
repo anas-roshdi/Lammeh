@@ -8,6 +8,7 @@ import { View,
     ScrollView,
     ActivityIndicator } from 'react-native';
 import { ChevronRight, HelpCircle } from 'lucide-react-native';
+import { shuffle } from '../utils/shuffle';
 
 // Import Context and Database services
 import { useGame } from '../context/GameContext';
@@ -42,7 +43,7 @@ export default function ImposterGuessScreen({ navigation }: any) {
                         options.push(secretWord); // Add the real secret word
 
                         // Shuffle the options array so the real word is placed randomly
-                        const shuffledOptions = options.sort(() => 0.5 - Math.random());
+                        const shuffledOptions = shuffle(options);
                         setWordOptions(shuffledOptions);
                     }
                 } catch (error) {

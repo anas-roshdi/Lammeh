@@ -11,6 +11,7 @@ import {
     ActivityIndicator
 } from 'react-native';
 import { ChevronRight, Eye, EyeOff, Lock, ArrowLeft } from 'lucide-react-native';
+import { shuffle } from '../utils/shuffle';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useGame } from '../context/GameContext';
@@ -72,7 +73,7 @@ export default function RoleRevealScreen({ navigation }: any) {
 
                 // Randomly distribute the "imposter" role
                 const safePlayers = players && players.length > 0 ? [...players] : ["لاعب افتراضي"];
-                const shuffledPlayers = safePlayers.sort(() => 0.5 - Math.random());
+                const shuffledPlayers = shuffle(safePlayers);
                 const pickedImposters = shuffledPlayers.slice(0, impostersCount || 1);
 
                 setLocalImposters(pickedImposters);
