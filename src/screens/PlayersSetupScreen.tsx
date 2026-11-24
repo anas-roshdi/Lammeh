@@ -88,6 +88,15 @@ export default function PlayersSetupScreen({ navigation }: any) {
         const name = inputValue.trim();
         if (!name) return;
 
+        // Check if player name already exists (case-insensitive check)
+        const isDuplicate = localPlayers.some(
+            (p) => p.trim().toLowerCase() === name.toLowerCase()
+        );
+        if (isDuplicate) {
+            alert("هذا الاسم موجود بالفعل، اختر اسماً آخر!");
+            return;
+        }
+
         const newPlayers = [...localPlayers, name];
         setLocalPlayers(newPlayers);
         savePlayers(newPlayers);
