@@ -44,8 +44,24 @@ export default function PlayersSetupScreen({ navigation }: any) {
                 if (stored) {
                     const parsed = JSON.parse(stored);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        setLocalPlayers(parsed);
-                        setPlayers(parsed);
+                        // Deduplicate by trimmed, case-insensitive name, keeping first occurrence
+                        const seen = new Set<string>();
+                        const deduplicated = (parsed as string[]).filter((name: string) => {
+                            const key = name.trim().toLowerCase();
+                            if (seen.has(key)) return false;
+                            seen.add(key);
+                            return true;
+                        });
+                        // Re-save cleaned list if any duplicates were removed
+                        if (deduplicated.length < parsed.length) {
+                            try {
+                                await AsyncStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(deduplicated));
+                            } catch (saveError) {
+                                console.error('Failed to re-save deduplicated players', saveError);
+                            }
+                        }
+                        setLocalPlayers(deduplicated);
+                        setPlayers(deduplicated);
                     }
                 }
             } catch (e) {
