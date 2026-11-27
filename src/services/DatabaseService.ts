@@ -21,13 +21,14 @@ const DB_VERSION = 14;
 const DB_NAME = 'lammeh.db';
 
 let cachedDbInstance: SQLite.SQLiteDatabase | null = null;
+let initPromise: Promise<SQLite.SQLiteDatabase | null> | null = null;
 
 /**
- * Copies the bundled asset database to the device's local SQLite directory,
- * replacing any outdated version detected via PRAGMA user_version.
- * Also cleans up legacy lammeh_v*.db files left by older app versions.
+ * Internal initialization logic. Copies the bundled asset database to the device's
+ * local SQLite directory, replacing any outdated or corrupted version detected via
+ * PRAGMA user_version. Also cleans up legacy lammeh_v*.db files.
  */
-export const initDB = async (): Promise<SQLite.SQLiteDatabase | null> => {
+const runInit = async (): Promise<SQLite.SQLiteDatabase | null> => {
     try {
         if (cachedDbInstance) {
             return cachedDbInstance;
@@ -42,10 +43,24 @@ export const initDB = async (): Promise<SQLite.SQLiteDatabase | null> => {
             await FileSystem.makeDirectoryAsync(dbDir, { intermediates: true });
         }
 
-        // Helper: copy the bundled asset to dbPath (overwrites if present)
+        // Helper: copy the bundled asset to dbPath (deletes existing files first)
         const copyAsset = async (): Promise<void> => {
             const asset = Asset.fromModule(require('../../assets/db/lammeh.db'));
             await asset.downloadAsync();
+
+            // Delete target dbPath and companion journal/WAL files before copying
+            const filesToDelete = [
+                dbPath,
+                `${dbPath}-wal`,
+                `${dbPath}-shm`,
+                `${dbPath}-journal`,
+            ];
+            await Promise.all(
+                filesToDelete.map((file) =>
+                    FileSystem.deleteAsync(file, { idempotent: true })
+                )
+            );
+
             await FileSystem.copyAsync({
                 from: asset.localUri || asset.uri,
                 to: dbPath,
@@ -59,25 +74,61 @@ export const initDB = async (): Promise<SQLite.SQLiteDatabase | null> => {
             // First install — copy fresh from assets
             await copyAsset();
         } else {
-            // File exists — open temporarily to read PRAGMA user_version
-            const nativeDirCheck = dbDir.replace('file://', '');
-            const tempDb = await SQLite.openDatabaseAsync(DB_NAME, {}, nativeDirCheck);
-            const versionRow = await tempDb.getFirstAsync<{ user_version: number }>(
-                'PRAGMA user_version'
-            );
-            const installedVersion = versionRow?.user_version ?? 0;
-            console.log(`[DB] Installed version: ${installedVersion}, required: ${DB_VERSION}`);
+            // File exists — check PRAGMA user_version with corruption recovery
+            let shouldReplace = false;
+            let tempDb: SQLite.SQLiteDatabase | null = null;
 
-            if (installedVersion < DB_VERSION) {
-                // Outdated — close the stale connection and replace the file
-                await tempDb.closeAsync();
+            try {
+                const nativeDirCheck = dbDir.replace('file://', '');
+                tempDb = await SQLite.openDatabaseAsync(DB_NAME, {}, nativeDirCheck);
+                const versionRow = await tempDb.getFirstAsync<{ user_version: number }>(
+                    'PRAGMA user_version'
+                );
+                const installedVersion = versionRow?.user_version ?? 0;
+                console.log(`[DB] Installed version: ${installedVersion}, required: ${DB_VERSION}`);
+
+                if (installedVersion < DB_VERSION) {
+                    shouldReplace = true;
+                } else {
+                    // Up-to-date version — run a quick sanity check on table row counts
+                    try {
+                        const catRow = await tempDb.getFirstAsync<{ c: number }>(
+                            'SELECT COUNT(*) AS c FROM categories'
+                        );
+                        const wordRow = await tempDb.getFirstAsync<{ c: number }>(
+                            'SELECT COUNT(*) AS c FROM words'
+                        );
+                        if (!catRow || catRow.c === 0 || !wordRow || wordRow.c === 0) {
+                            console.warn('[DB] Sanity check failed: empty tables detected, treating as corrupted.');
+                            shouldReplace = true;
+                        } else {
+                            // Sanity check passed — reuse the already-opened connection
+                            cachedDbInstance = tempDb;
+                            console.log('[DB] Database is current and healthy, reusing open connection.');
+                            return cachedDbInstance;
+                        }
+                    } catch (sanityError) {
+                        console.warn('[DB] Sanity check query failed, treating as corrupted:', sanityError);
+                        shouldReplace = true;
+                    }
+                }
+            } catch (inspectError) {
+                // Database file is corrupted or failed to read version — treat as outdated
+                console.warn('[DB] Failed to inspect database version, treating as corrupted/outdated:', inspectError);
+                shouldReplace = true;
+            } finally {
+                if (shouldReplace && tempDb) {
+                    try {
+                        await tempDb.closeAsync();
+                    } catch (closeError) {
+                        console.warn('[DB] Error closing temporary database connection:', closeError);
+                    }
+                }
+            }
+
+            if (shouldReplace) {
                 await copyAsset();
-                console.log('[DB] Outdated database replaced with new asset.');
-            } else {
-                // Up-to-date — reuse the already-opened connection
-                cachedDbInstance = tempDb;
-                console.log('[DB] Database is current, reusing open connection.');
-                return cachedDbInstance;
+                console.log('[DB] Outdated or corrupted database replaced with new asset.');
             }
         }
 
@@ -110,6 +161,31 @@ export const initDB = async (): Promise<SQLite.SQLiteDatabase | null> => {
         console.error('[DB] --- DATABASE INIT ERROR ---', error);
         return null;
     }
+};
+
+/**
+ * Initializes and returns the SQLite database instance.
+ * Guarantees a single in-flight initialization promise to prevent concurrent runs.
+ */
+export const initDB = async (): Promise<SQLite.SQLiteDatabase | null> => {
+    if (cachedDbInstance) {
+        return cachedDbInstance;
+    }
+
+    if (!initPromise) {
+        initPromise = runInit().then((db) => {
+            if (!db) {
+                // Reset promise on failure so retry is permitted
+                initPromise = null;
+            }
+            return db;
+        }).catch((err) => {
+            initPromise = null;
+            throw err;
+        });
+    }
+
+    return initPromise;
 };
 
 export const getCategories = async (db: SQLite.SQLiteDatabase | null): Promise<Category[]> => {
