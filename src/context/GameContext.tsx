@@ -20,6 +20,9 @@ interface GameContextType {
 
     resetGame: () => void;
     nextRoundContext: () => void;
+    // Clears all round-specific state (word, imposters, category) while keeping
+    // players, impostersCount, scores, and categoryPool intact.
+    startNewRound: () => void;
 }
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
@@ -60,12 +63,20 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         setCurrentRound((prev) => prev + 1);
     };
 
+    // Clears round-specific state so RoleRevealScreen always picks fresh roles/word.
+    // Preserves players, impostersCount, scores, and categoryPool across rounds.
+    const startNewRound = () => {
+        setSecretWord(null);
+        setImposters([]);
+        setSelectedCategoryId(null);
+    };
+
     return (
         <GameContext.Provider
             value={{
                 players, impostersCount, selectedCategoryId, secretWord, imposters, currentRound, scores, categoryPool,
                 setPlayers, setImpostersCount, setSelectedCategoryId, setSecretWord, setImposters, updateScore, setCategoryPool,
-                resetGame, nextRoundContext,
+                resetGame, nextRoundContext, startNewRound,
             }}
         >
             {children}

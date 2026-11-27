@@ -15,15 +15,18 @@ import {
     Keyboard
 } from 'react-native';
 import { ChevronRight, Plus, X, Minus, Dices, ArrowLeft } from 'lucide-react-native';
+import GameAlert from '../components/GameAlert';
 
 const MIN_PLAYERS = 3;
 
 export default function PlayersSetupScreen({ navigation }: any) {
-    const { players, setPlayers, setImpostersCount } = useGame();
+    const { players, setPlayers, setImpostersCount, startNewRound } = useGame();
     const [localPlayers, setLocalPlayers] = useState<string[]>(players || []);
     const [localImposters, setLocalImposters] = useState<number>(1);
     const [inputValue, setInputValue] = useState('');
     const [random, setRandom] = useState(false);
+    // State for the custom duplicate-name alert dialog
+    const [alertVisible, setAlertVisible] = useState(false);
 
     // حساب الحد الأقصى للغرباء (يجب أن يتبقى شخص واحد على الأقل داخل السالفة)
     const maxImposters = Math.max(1, localPlayers.length - 1);
@@ -96,6 +99,10 @@ export default function PlayersSetupScreen({ navigation }: any) {
         setPlayers(localPlayers);
         setImpostersCount(finalImpostersCount);
 
+        // Clear any stale round state (word, imposters, category) so RoleRevealScreen
+        // always draws a fresh selection, even if the player list hasn't changed.
+        startNewRound();
+
         // الانتقال لبدء الجولة
         navigation.navigate('RoleReveal');
     }
@@ -109,7 +116,7 @@ export default function PlayersSetupScreen({ navigation }: any) {
             (p) => p.trim().toLowerCase() === name.toLowerCase()
         );
         if (isDuplicate) {
-            alert("هذا الاسم موجود بالفعل، اختر اسماً آخر!");
+            setAlertVisible(true);
             return;
         }
 
@@ -274,6 +281,15 @@ export default function PlayersSetupScreen({ navigation }: any) {
                 </View>
 
             </KeyboardAvoidingView>
+
+            {/* Custom alert for duplicate player names */}
+            <GameAlert
+                visible={alertVisible}
+                title="الاسم مكرر"
+                message="هذا الاسم موجود بالفعل، اختر اسماً آخر"
+                onClose={() => setAlertVisible(false)}
+            />
+
         </SafeAreaView>
     );
 }

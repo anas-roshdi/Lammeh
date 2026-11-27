@@ -21,8 +21,9 @@ import { useAudioPlayer } from 'expo-audio';
 const HOLD_DURATION = 1100;
 
 export default function RoleRevealScreen({ navigation }: any) {
-    // Add secretWord and imposters to the destructured context to use them for checks
-    const { players, impostersCount, selectedCategoryId, secretWord, imposters, setSecretWord, setImposters, categoryPool, setSelectedCategoryId } = useGame();
+    // secretWord and imposters are intentionally NOT read from context here —
+    // startNewRound() clears them before navigation so we always fetch fresh values.
+    const { players, impostersCount, selectedCategoryId, setSecretWord, setImposters, categoryPool, setSelectedCategoryId } = useGame();
 
     const [isLoading, setIsLoading] = useState(true);
     const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
@@ -87,18 +88,13 @@ export default function RoleRevealScreen({ navigation }: any) {
             }
         };
 
-        // 2. Only run setup if we don't already have a secret word in the global context
-        if (!secretWord) {
-            setupRound();
-        } else {
-            // Sync local state to match the context and skip fetching
-            setLocalSecretWord(secretWord);
-            setLocalImposters(imposters);
-            setIsLoading(false);
-        }
+        // Always run setup on mount — startNewRound() in PlayersSetupScreen guarantees
+        // that secretWord / imposters / selectedCategoryId are null before we arrive here,
+        // so there is no stale data to guard against.
+        setupRound();
 
         // Include all necessary dependencies
-    }, [players, impostersCount, selectedCategoryId, categoryPool, secretWord, imposters]);
+    }, [players, impostersCount, selectedCategoryId, categoryPool]);
 
     const PLAYER_TOTAL = players?.length || 1;
     const PLAYER_INDEX = currentPlayerIndex + 1;
