@@ -12,8 +12,13 @@ import { Search, UserX, ArrowLeft } from 'lucide-react-native';
 
 // استدعاء الذاكرة المركزية
 import { useGame } from '../context/GameContext';
+import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
+import GameAlert from '../components/GameAlert';
 
 export default function ImposterRevealScreen({ navigation }: any) {
+    // Intercept back navigation and confirm before exiting the round
+    const { exitAlertProps } = useConfirmExitRound();
+
     // جلب أسماء الضائعين الحقيقيين من الذاكرة المركزية
     const { imposters } = useGame();
 
@@ -131,7 +136,7 @@ export default function ImposterRevealScreen({ navigation }: any) {
                             <TouchableOpacity
                                 activeOpacity={0.8}
                                 style={styles.primaryButton}
-                                onPress={() => navigation.navigate("ImposterGuess")}
+                                onPress={() => navigation.replace("ImposterGuess")}
                             >
                                 <ArrowLeft size={24} color="#2a1b38" />
                                 <Text style={styles.primaryButtonText}>التالي: الكلمة السرية</Text>
@@ -142,6 +147,9 @@ export default function ImposterRevealScreen({ navigation }: any) {
                 )}
 
             </View>
+
+            {/* Confirmation alert when attempting to exit the round */}
+            <GameAlert {...exitAlertProps} />
         </SafeAreaView>
     );
 }

@@ -11,8 +11,12 @@ import { Sparkles, HelpCircle, ArrowLeft } from 'lucide-react-native';
 // Import Context and Database services
 import { useGame } from '../context/GameContext';
 import { initDB, getCategories } from '../services/DatabaseService';
+import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
+import GameAlert from '../components/GameAlert';
 
 export default function SecretWordRevealScreen({ navigation }: any) {
+    // Intercept back navigation and confirm before exiting the round
+    const { exitAlertProps } = useConfirmExitRound();
     // Fetch the secret word and category ID from the global state
     const { secretWord, selectedCategoryId } = useGame();
     const [categoryName, setCategoryName] = useState("جاري التحميل...");
@@ -134,7 +138,7 @@ export default function SecretWordRevealScreen({ navigation }: any) {
                                 activeOpacity={0.8}
                                 style={styles.primaryButton}
                                 onPress={() => {
-                                    navigation.navigate('FinalResults');
+                                    navigation.replace('FinalResults');
                                 }}
                             >
                                 <ArrowLeft size={24} color="#2a1b38" />
@@ -146,6 +150,9 @@ export default function SecretWordRevealScreen({ navigation }: any) {
                 )}
 
             </View>
+
+            {/* Confirmation alert when attempting to exit the round */}
+            <GameAlert {...exitAlertProps} />
         </SafeAreaView>
     );
 }

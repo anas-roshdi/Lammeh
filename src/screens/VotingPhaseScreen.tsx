@@ -12,8 +12,13 @@ import { ChevronRight, Users } from 'lucide-react-native';
 
 // استدعاء الذاكرة المركزية للعبة
 import { useGame } from '../context/GameContext';
+import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
+import GameAlert from '../components/GameAlert';
 
 export default function VotingPhaseScreen({ navigation }: any) {
+    // Intercept back navigation and confirm before exiting the round
+    const { requestExit, exitAlertProps } = useConfirmExitRound();
+
     // جلب أسماء اللاعبين الحقيقيين من الذاكرة المركزية
     const { players, imposters, updateScore } = useGame();
     const [voterIndex, setVoterIndex] = useState(0);
@@ -59,7 +64,7 @@ export default function VotingPhaseScreen({ navigation }: any) {
             });
 
             // Proceed to reveal screen
-            navigation.navigate('ImposterReveal');
+            navigation.replace('ImposterReveal');
         }
     };
 
@@ -71,7 +76,7 @@ export default function VotingPhaseScreen({ navigation }: any) {
                 <View style={styles.header}>
                     <TouchableOpacity
                         style={styles.backButton}
-                        onPress={() => navigation.goBack()}
+                        onPress={requestExit}
                         activeOpacity={0.7}
                     >
                         <ChevronRight size={24} color="#f6eefb" />
@@ -116,6 +121,9 @@ export default function VotingPhaseScreen({ navigation }: any) {
                 </ScrollView>
 
             </View>
+
+            {/* Confirmation alert when attempting to exit the round */}
+            <GameAlert {...exitAlertProps} />
         </SafeAreaView>
     );
 }

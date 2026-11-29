@@ -13,8 +13,13 @@ import { shuffle } from '../utils/shuffle';
 // Import Context and Database services
 import { useGame } from '../context/GameContext';
 import { initDB } from '../services/DatabaseService';
+import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
+import GameAlert from '../components/GameAlert';
 
 export default function ImposterGuessScreen({ navigation }: any) {
+    // Intercept back navigation and confirm before exiting the round
+    const { exitAlertProps } = useConfirmExitRound();
+
     const { imposters, secretWord, selectedCategoryId, updateScore } = useGame();
 
     const [imposterIndex, setImposterIndex] = useState(0);
@@ -70,7 +75,7 @@ export default function ImposterGuessScreen({ navigation }: any) {
             setImposterIndex(imposterIndex + 1);
         } else {
             // All imposters have guessed, move to the secret word reveal screen
-            navigation.navigate('SecretWordReveal');
+            navigation.replace('SecretWordReveal');
         }
     };
 
@@ -137,6 +142,9 @@ export default function ImposterGuessScreen({ navigation }: any) {
                 </ScrollView>
 
             </View>
+
+            {/* Confirmation alert when attempting to exit the round */}
+            <GameAlert {...exitAlertProps} />
         </SafeAreaView>
     );
 }

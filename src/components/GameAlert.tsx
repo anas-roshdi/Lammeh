@@ -17,9 +17,13 @@ type GameAlertProps = {
     visible: boolean;
     title: string;
     message: string;
-    /** Label for the confirm button. Defaults to "حسناً". */
+    /** Label for the primary confirm button. Defaults to "حسناً". */
     buttonLabel?: string;
     onClose: () => void;
+    /** Optional label for a secondary action button. */
+    secondaryLabel?: string;
+    /** Optional callback when the secondary button is pressed. */
+    onSecondary?: () => void;
 };
 
 // ---------------------------------------------------------------------------
@@ -32,6 +36,8 @@ export default function GameAlert({
     message,
     buttonLabel = 'حسناً',
     onClose,
+    secondaryLabel,
+    onSecondary,
 }: GameAlertProps) {
     return (
         <Modal
@@ -60,14 +66,36 @@ export default function GameAlert({
                             {/* Message */}
                             <Text style={styles.message}>{message}</Text>
 
-                            {/* Confirm button */}
-                            <TouchableOpacity
-                                style={styles.button}
-                                activeOpacity={0.8}
-                                onPress={onClose}
-                            >
-                                <Text style={styles.buttonText}>{buttonLabel}</Text>
-                            </TouchableOpacity>
+                            {/* Action Buttons */}
+                            {secondaryLabel && onSecondary ? (
+                                <View style={styles.buttonRow}>
+                                    {/* Primary positive button (e.g. "البقاء") placed first in RTL */}
+                                    <TouchableOpacity
+                                        style={[styles.button, styles.rowButton]}
+                                        activeOpacity={0.8}
+                                        onPress={onClose}
+                                    >
+                                        <Text style={styles.buttonText}>{buttonLabel}</Text>
+                                    </TouchableOpacity>
+
+                                    {/* Secondary warning button (e.g. "خروج") in warning red */}
+                                    <TouchableOpacity
+                                        style={[styles.secondaryButton, styles.rowButton]}
+                                        activeOpacity={0.8}
+                                        onPress={onSecondary}
+                                    >
+                                        <Text style={styles.secondaryButtonText}>{secondaryLabel}</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <TouchableOpacity
+                                    style={styles.button}
+                                    activeOpacity={0.8}
+                                    onPress={onClose}
+                                >
+                                    <Text style={styles.buttonText}>{buttonLabel}</Text>
+                                </TouchableOpacity>
+                            )}
 
                         </View>
                     </TouchableWithoutFeedback>
@@ -123,6 +151,14 @@ const styles = StyleSheet.create({
         lineHeight: 22,
         marginBottom: 24,
     },
+    buttonRow: {
+        flexDirection: 'row-reverse',
+        width: '100%',
+        gap: 12,
+    },
+    rowButton: {
+        flex: 1,
+    },
     button: {
         width: '100%',
         backgroundColor: '#ff7315',
@@ -138,6 +174,24 @@ const styles = StyleSheet.create({
     },
     buttonText: {
         color: '#2a1b38',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
+    secondaryButton: {
+        width: '100%',
+        backgroundColor: '#ff4b4b',
+        paddingVertical: 14,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        elevation: 4,
+        shadowColor: '#ff4b4b',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+    },
+    secondaryButtonText: {
+        color: '#f6eefb',
         fontSize: 16,
         fontWeight: 'bold',
     },

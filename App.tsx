@@ -28,7 +28,7 @@ export default function App() {
   return (
     <GameProvider>
       <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Navigator screenOptions={{ headerShown: false, animationTypeForReplace: 'push' }}>
           <Stack.Screen
             name="Home"
             component={HomeScreen}
@@ -63,31 +63,31 @@ export default function App() {
           <Stack.Screen
             name="HintingPhase"
             component={HintingPhaseScreen}
-            options={{ headerShown: false }}
+            options={{ gestureEnabled: false }}
           />
           {/* شاشة التصويت */}
           <Stack.Screen
             name="VotingPhase"
             component={VotingPhaseScreen}
-            options={{ headerShown: false }}
+            options={{ gestureEnabled: false }}
           />
           {/* شاشة كشف الدخيل */}
           <Stack.Screen
             name="ImposterReveal"
             component={ImposterRevealScreen}
-            options={{ headerShown: false }}
+            options={{ gestureEnabled: false }}
           />
           {/* شاشة تخمين الكلمة السرية */}
           <Stack.Screen
             name="ImposterGuess"
             component={ImposterGuessScreen}
-            options={{ headerShown: false }}
+            options={{ gestureEnabled: false }}
           />
           {/* شاشة كشف الكلمة السرية */}
           <Stack.Screen
             name="SecretWordReveal"
             component={SecretWordRevealScreen}
-            options={{ headerShown: false }}
+            options={{ gestureEnabled: false }}
           />
           {/* شاشة النتائج النهائية */}
           <Stack.Screen

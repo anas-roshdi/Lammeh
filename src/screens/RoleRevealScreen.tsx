@@ -160,7 +160,7 @@ export default function RoleRevealScreen({ navigation }: any) {
             holdProgress.setValue(0);
             setCurrentPlayerIndex((prev) => prev + 1);
         } else {
-            navigation.navigate('HintingPhase');
+            navigation.replace('HintingPhase');
         }
     };
 

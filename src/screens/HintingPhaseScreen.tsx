@@ -14,8 +14,13 @@ import { shuffle } from '../utils/shuffle';
 // Import central state and database services
 import { useGame } from '../context/GameContext';
 import { initDB, getCategories } from '../services/DatabaseService';
+import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
+import GameAlert from '../components/GameAlert';
 
 export default function HintingPhaseScreen({ navigation }: any) {
+    // Intercept back navigation and confirm before exiting the round
+    const { exitAlertProps } = useConfirmExitRound();
+
     // Extract players and category ID from central state
     const { players, selectedCategoryId } = useGame();
 
@@ -94,7 +99,7 @@ export default function HintingPhaseScreen({ navigation }: any) {
 
     const handleGoToVoting = () => {
         console.log("الإنهاء والانتقال إلى شاشة التصويت");
-        navigation.navigate('VotingPhase');
+        navigation.replace('VotingPhase');
     };
 
     return (
@@ -192,6 +197,9 @@ export default function HintingPhaseScreen({ navigation }: any) {
                 </View>
 
             </View>
+
+            {/* Confirmation alert when attempting to exit the round */}
+            <GameAlert {...exitAlertProps} />
         </SafeAreaView>
     );
 }

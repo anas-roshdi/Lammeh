@@ -27,7 +27,7 @@ export default function FinalResultsScreen({ navigation }: any) {
     const handleNextRound = () => {
         // تهيئة الذاكرة لجولة جديدة (تصفير الكلمة والضائعين مع الاحتفاظ بالنقاط واللاعبين)
         nextRoundContext();
-        navigation.navigate('RoleReveal');
+        navigation.replace('RoleReveal');
     };
 
     const handleChangeSettings = () => {
@@ -38,9 +38,12 @@ export default function FinalResultsScreen({ navigation }: any) {
     };
 
     const handleEndGame = () => {
-        // تصفير اللعبة بالكامل للبدء من جديد من الصفر
+        // Reset entire game state to start fresh
         resetGame();
-        navigation.navigate('Home');
+        navigation.reset({
+            index: 0,
+            routes: [{ name: 'Home' }],
+        });
     };
 
     // Helper function to render correct icon based on player's rank
