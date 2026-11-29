@@ -1,11 +1,13 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React from 'react';
-import { View,
+import {
+    View,
     Text,
     TouchableOpacity,
     StyleSheet,
-    
-    ScrollView } from 'react-native';
+
+    ScrollView
+} from 'react-native';
 import { Trophy, Medal, Settings, Play, LogOut } from 'lucide-react-native';
 
 // استدعاء الذاكرة المركزية
@@ -34,7 +36,7 @@ export default function FinalResultsScreen({ navigation }: any) {
         // إضافة هذا السطر لتصفير الكلمة السرية والضائعين قبل تغيير الفئة
         nextRoundContext();
         // العودة لشاشة الفئات لتغيير الإعدادات
-        navigation.navigate('CategorySelection');
+        navigation.popTo('CategorySelection');
     };
 
     const handleEndGame = () => {
