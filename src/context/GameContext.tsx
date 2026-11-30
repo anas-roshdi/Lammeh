@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext, ReactNode } from 'react';
+import { SavedGame, clearGame } from '../services/GameStorage';
 
 interface GameContextType {
     players: string[];
@@ -23,6 +24,10 @@ interface GameContextType {
     // Clears all round-specific state (word, imposters, category) while keeping
     // players, impostersCount, scores, and categoryPool intact.
     startNewRound: () => void;
+    // Restores a persisted game snapshot and prepares the next round.
+    restoreGame: (snapshot: SavedGame) => void;
+    // Returns a snapshot of the current game state.
+    getSnapshot: () => SavedGame;
 }
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
@@ -53,6 +58,10 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         setCurrentRound(1);
         setScores({});
         setCategoryPool([]);
+        // Clear persisted snapshot so old sessions do not linger
+        clearGame().catch((err) => {
+            console.error('[GameContext] Failed to clear game storage on reset:', err);
+        });
     };
 
     const nextRoundContext = () => {
@@ -71,12 +80,36 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         setSelectedCategoryId(null);
     };
 
+    // Restores players, impostersCount, and scores from a saved snapshot,
+    // sets the next round to roundsCompleted + 1, and clears round state.
+    const restoreGame = (snapshot: SavedGame) => {
+        setPlayers(snapshot.players);
+        setImpostersCount(snapshot.impostersCount);
+        setScores(snapshot.scores);
+        setCurrentRound(snapshot.roundsCompleted + 1);
+        setSecretWord(null);
+        setImposters([]);
+        setSelectedCategoryId(null);
+    };
+
+    // Returns a snapshot representing the current completed game state.
+    const getSnapshot = (): SavedGame => {
+        return {
+            version: 1,
+            players: [...players],
+            impostersCount,
+            scores: { ...scores },
+            roundsCompleted: currentRound,
+            savedAt: Date.now(),
+        };
+    };
+
     return (
         <GameContext.Provider
             value={{
                 players, impostersCount, selectedCategoryId, secretWord, imposters, currentRound, scores, categoryPool,
                 setPlayers, setImpostersCount, setSelectedCategoryId, setSecretWord, setImposters, updateScore, setCategoryPool,
-                resetGame, nextRoundContext, startNewRound,
+                resetGame, nextRoundContext, startNewRound, restoreGame, getSnapshot,
             }}
         >
             {children}

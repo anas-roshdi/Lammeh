@@ -1,5 +1,5 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
     View,
     Text,
@@ -12,10 +12,17 @@ import { Trophy, Medal, Settings, Play, LogOut } from 'lucide-react-native';
 
 // استدعاء الذاكرة المركزية
 import { useGame } from '../context/GameContext';
+import { saveGame } from '../services/GameStorage';
 
 export default function FinalResultsScreen({ navigation }: any) {
     // جلب اللاعبين، النقاط، ودوال التحكم بالجولات من الذاكرة
-    const { players, scores, nextRoundContext, resetGame } = useGame();
+    const { players, scores, nextRoundContext, resetGame, getSnapshot } = useGame();
+
+    // Save game snapshot once on mount so progress persists across app restarts
+    useEffect(() => {
+        const snapshot = getSnapshot();
+        saveGame(snapshot);
+    }, []);
 
     // تأمين المصفوفة وتحويلها إلى قائمة مرتبة حسب النقاط (من الأعلى للأقل)
     const safePlayers = players && players.length > 0 ? players : [];
