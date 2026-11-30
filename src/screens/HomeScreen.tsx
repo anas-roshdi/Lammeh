@@ -166,7 +166,7 @@ export default function HomeScreen({ navigation }: any) {
 
         {/* Footer Version Info */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>الإصدار ١.٠ — العب مع أصدقائك</Text>
+          <Text style={styles.footerText}>الإصدار ١.١ — العب مع أصدقائك</Text>
           <Text style={styles.footerText}>Created by Anoosyhero</Text>
         </View>
 
