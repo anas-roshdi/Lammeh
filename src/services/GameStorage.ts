@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // ---------------------------------------------------------------------------
 
 const SAVED_GAME_KEY = '@saved_game';
+const SETUP_PREFS_KEY = '@setup_prefs';
 
 export interface SavedGame {
     version: 1;
@@ -13,6 +14,11 @@ export interface SavedGame {
     scores: Record<string, number>;
     roundsCompleted: number;
     savedAt: number;
+}
+
+export interface SetupPrefs {
+    impostersCount: number;
+    isRandom: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -82,3 +88,49 @@ export const clearGame = async (): Promise<void> => {
         console.error('[GameStorage] Failed to clear saved game:', error);
     }
 };
+
+/**
+ * Persists user setup preferences (impostersCount and random toggle) to AsyncStorage.
+ */
+export const saveSetupPrefs = async (prefs: SetupPrefs): Promise<void> => {
+    try {
+        await AsyncStorage.setItem(SETUP_PREFS_KEY, JSON.stringify(prefs));
+    } catch (error) {
+        console.error('[GameStorage] Failed to save setup preferences:', error);
+    }
+};
+
+/**
+ * Loads user setup preferences from AsyncStorage.
+ * Validates that impostersCount is an integer >= 1 and isRandom is a boolean.
+ * Returns null if data is missing or invalid, without clearing or modifying other keys.
+ */
+export const loadSetupPrefs = async (): Promise<SetupPrefs | null> => {
+    try {
+        const json = await AsyncStorage.getItem(SETUP_PREFS_KEY);
+        if (!json) return null;
+
+        const data = JSON.parse(json);
+
+        const isValid = (
+            data &&
+            typeof data.impostersCount === 'number' &&
+            Number.isInteger(data.impostersCount) &&
+            data.impostersCount >= 1 &&
+            typeof data.isRandom === 'boolean'
+        );
+
+        if (!isValid) {
+            return null;
+        }
+
+        return {
+            impostersCount: data.impostersCount,
+            isRandom: data.isRandom,
+        };
+    } catch (error) {
+        console.error('[GameStorage] Failed to load setup preferences:', error);
+        return null;
+    }
+};
+

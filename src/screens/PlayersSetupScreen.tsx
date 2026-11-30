@@ -1,8 +1,9 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import { getMaxImposters, drawRandomImposters } from '../constants/scoring';
+import { loadSetupPrefs, saveSetupPrefs } from '../services/GameStorage';
 import {
     View,
     Text,
@@ -28,6 +29,9 @@ export default function PlayersSetupScreen({ navigation }: any) {
     const [random, setRandom] = useState(false);
     // State for the custom duplicate-name alert dialog
     const [alertVisible, setAlertVisible] = useState(false);
+
+    // Prevents overwriting persisted setup preferences with default values before hydration finishes
+    const isHydrated = useRef(false);
 
     // Max imposters allowed based on total players count
     const maxImposters = getMaxImposters(localPlayers.length);
@@ -74,6 +78,32 @@ export default function PlayersSetupScreen({ navigation }: any) {
         };
         loadPlayers();
     }, []);
+
+    useEffect(() => {
+        const loadPrefs = async () => {
+            try {
+                const prefs = await loadSetupPrefs();
+                if (prefs) {
+                    setLocalImposters(prefs.impostersCount);
+                    setRandom(prefs.isRandom);
+                }
+            } catch (e) {
+                console.error("Failed to load setup prefs", e);
+            } finally {
+                isHydrated.current = true;
+            }
+        };
+        loadPrefs();
+    }, []);
+
+    // Automatically persist setup preferences whenever localImposters or random change (after hydration)
+    useEffect(() => {
+        if (!isHydrated.current) return;
+        saveSetupPrefs({
+            impostersCount: localImposters,
+            isRandom: random,
+        });
+    }, [localImposters, random]);
 
     const savePlayers = async (newPlayers: string[]) => {
         try {
@@ -134,8 +164,6 @@ export default function PlayersSetupScreen({ navigation }: any) {
         const newPlayers = localPlayers.filter((_, i) => i !== index);
         setLocalPlayers(newPlayers);
         savePlayers(newPlayers);
-        const newMax = getMaxImposters(newPlayers.length);
-        setLocalImposters((prev) => Math.min(prev, newMax));
     }
 
     return (
