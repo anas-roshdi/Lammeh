@@ -5,10 +5,9 @@ import {
     Text,
     TouchableOpacity,
     StyleSheet,
-
     ScrollView
 } from 'react-native';
-import { ChevronRight, Users } from 'lucide-react-native';
+import { ChevronRight, Users, Check } from 'lucide-react-native';
 
 // استدعاء الذاكرة المركزية للعبة
 import { useGame } from '../context/GameContext';
@@ -19,45 +18,73 @@ export default function VotingPhaseScreen({ navigation }: any) {
     // Intercept back navigation and confirm before exiting the round
     const { requestExit, exitAlertProps } = useConfirmExitRound();
 
-    // جلب أسماء اللاعبين الحقيقيين من الذاكرة المركزية
+    // Fetch players, imposters, and score updater from central game context
     const { players, imposters, updateScore } = useGame();
     const [voterIndex, setVoterIndex] = useState(0);
-    const [votes, setVotes] = useState<Record<string, string>>({});
-    // تأمين المصفوفة لتجنب أي أخطاء برمجية في حال كانت فارغة
-    const safePlayers = players && players.length > 0 ? players : ["لاعب غير معروف"];
+    // Votes mapping: voterName -> array of chosen candidate names
+    const [votes, setVotes] = useState<Record<string, string[]>>({});
+    // Local selection for the current voter when multiple imposters are in play
+    const [selectedCandidates, setSelectedCandidates] = useState<string[]>([]);
 
+    // Guard against empty players array
+    const safePlayers = players && players.length > 0 ? players : ["لاعب غير معروف"];
     const totalVoters = safePlayers.length;
     const currentVoterName = safePlayers[voterIndex];
 
-    // تصفية القائمة لإخفاء اسم اللاعب الحالي (حتى لا يصوت لنفسه) باستخدام المصفوفة الديناميكية
+    // Exclude the current voter so players cannot vote for themselves
     const candidates = safePlayers.filter((name) => name !== currentVoterName);
 
-    const handleVote = (candidateName: string) => {
-        // Save the current voter's choice
-        const updatedVotes = { ...votes, [currentVoterName]: candidateName };
+    // Number of required votes: equals actual imposters count, clamped to available candidates
+    const N = imposters.length;
+    const targetCount = Math.min(N, candidates.length);
+    const isMultiVote = targetCount > 1;
+
+    // Toggle candidate selection in multi-vote mode
+    const toggleCandidate = (name: string) => {
+        setSelectedCandidates((prev) => {
+            if (prev.includes(name)) {
+                return prev.filter((c) => c !== name);
+            }
+            if (prev.length < targetCount) {
+                return [...prev, name];
+            }
+            return prev;
+        });
+    };
+
+    // Shared vote finalization and score calculation logic
+    const recordVotesAndProceed = (chosenCandidates: string[]) => {
+        const updatedVotes = { ...votes, [currentVoterName]: chosenCandidates };
         setVotes(updatedVotes);
+        setSelectedCandidates([]);
 
         if (voterIndex < totalVoters - 1) {
-            setVoterIndex(voterIndex + 1);
+            setVoterIndex((prev) => prev + 1);
         } else {
             // ==========================================
             // ALL PLAYERS HAVE VOTED - CALCULATE SCORES
             // ==========================================
 
-            // 1. Normal players who guessed correctly get 100 points
-            safePlayers.forEach(player => {
+            // 1. Normal players get +100 points for each correctly guessed imposter
+            safePlayers.forEach((player) => {
                 if (!imposters.includes(player)) {
-                    const votedFor = updatedVotes[player];
-                    if (imposters.includes(votedFor)) {
-                        updateScore(player, 100);
-                    }
+                    const voterChoices = updatedVotes[player] || [];
+                    voterChoices.forEach((chosen) => {
+                        if (imposters.includes(chosen)) {
+                            updateScore(player, 100);
+                        }
+                    });
                 }
             });
 
-            // 2. Imposters who received ZERO votes get 100 points
-            imposters.forEach(imposter => {
-                // Count how many people voted for this imposter
-                const votesReceived = Object.values(updatedVotes).filter(v => v === imposter).length;
+            // 2. Imposters who received ZERO votes across all players get +100 points
+            imposters.forEach((imposter) => {
+                let votesReceived = 0;
+                Object.values(updatedVotes).forEach((voterChoices) => {
+                    if (voterChoices.includes(imposter)) {
+                        votesReceived += 1;
+                    }
+                });
                 if (votesReceived === 0) {
                     updateScore(imposter, 100);
                 }
@@ -67,6 +94,21 @@ export default function VotingPhaseScreen({ navigation }: any) {
             navigation.replace('ImposterReveal');
         }
     };
+
+    const handleSingleVote = (candidateName: string) => {
+        recordVotesAndProceed([candidateName]);
+    };
+
+    const handleConfirmMultiVote = () => {
+        if (selectedCandidates.length === targetCount) {
+            recordVotesAndProceed(selectedCandidates);
+        }
+    };
+
+    const canConfirm = selectedCandidates.length === targetCount;
+    const subtitleText = isMultiVote
+        ? `اختر ${targetCount} من اللاعبين (${selectedCandidates.length}/${targetCount})`
+        : "من تظن أنه الضائع؟";
 
     return (
         <SafeAreaView style={styles.root}>
@@ -99,7 +141,12 @@ export default function VotingPhaseScreen({ navigation }: any) {
                 <View style={styles.voterSection}>
                     <Text style={styles.voterLabel}>دورك يا:</Text>
                     <Text style={styles.voterName}>{currentVoterName}</Text>
-                    <Text style={styles.voterSubtitle}>من تظن أنه الضائع؟</Text>
+                    <Text style={[
+                        styles.voterSubtitle,
+                        isMultiVote && canConfirm && styles.voterSubtitleCompleted
+                    ]}>
+                        {subtitleText}
+                    </Text>
                 </View>
 
                 {/* قائمة المرشحين (بشكل عمودي) */}
@@ -108,17 +155,73 @@ export default function VotingPhaseScreen({ navigation }: any) {
                     contentContainerStyle={styles.candidatesContainer}
                     showsVerticalScrollIndicator={false}
                 >
-                    {candidates.map((name) => (
-                        <TouchableOpacity
-                            key={name}
-                            activeOpacity={0.7}
-                            style={styles.candidateCard}
-                            onPress={() => handleVote(name)}
-                        >
-                            <Text style={styles.candidateName}>{name}</Text>
-                        </TouchableOpacity>
-                    ))}
+                    {candidates.map((name) => {
+                        const isSelected = selectedCandidates.includes(name);
+                        return (
+                            <TouchableOpacity
+                                key={name}
+                                activeOpacity={0.7}
+                                style={[
+                                    styles.candidateCard,
+                                    isMultiVote && isSelected && styles.candidateCardSelected,
+                                ]}
+                                onPress={() => {
+                                    if (isMultiVote) {
+                                        toggleCandidate(name);
+                                    } else {
+                                        handleSingleVote(name);
+                                    }
+                                }}
+                            >
+                                <View style={[
+                                    styles.candidateCardInner,
+                                    isMultiVote && styles.candidateCardInnerMulti
+                                ]}>
+                                    {isMultiVote && (
+                                        <View style={[
+                                            styles.checkbox,
+                                            isSelected && styles.checkboxSelected
+                                        ]}>
+                                            {isSelected && (
+                                                <Check size={16} color="#16362b" strokeWidth={3} />
+                                            )}
+                                        </View>
+                                    )}
+                                    <Text style={[
+                                        styles.candidateName,
+                                        isMultiVote && isSelected && styles.candidateNameSelected,
+                                    ]}>
+                                        {name}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
+                        );
+                    })}
                 </ScrollView>
+
+                {/* زر تأكيد الاختيار المتعدد في الأسفل */}
+                {isMultiVote && (
+                    <View style={styles.footer}>
+                        <TouchableOpacity
+                            disabled={!canConfirm}
+                            activeOpacity={0.8}
+                            style={[
+                                styles.confirmButton,
+                                !canConfirm && styles.confirmButtonDisabled
+                            ]}
+                            onPress={handleConfirmMultiVote}
+                        >
+                            <Text style={[
+                                styles.confirmButtonText,
+                                !canConfirm && styles.confirmButtonTextDisabled
+                            ]}>
+                                {canConfirm
+                                    ? `تأكيد التصويت (${selectedCandidates.length}/${targetCount})`
+                                    : `اختر ${targetCount - selectedCandidates.length} إضافي`}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
 
             </View>
 
@@ -184,8 +287,8 @@ const styles = StyleSheet.create({
     },
     voterSection: {
         alignItems: 'center',
-        marginTop: 40,
-        marginBottom: 32,
+        marginTop: 32,
+        marginBottom: 24,
         paddingHorizontal: 24,
     },
     voterLabel: {
@@ -195,39 +298,104 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     voterName: {
-        fontSize: 48,
+        fontSize: 44,
         fontWeight: '900',
         color: '#ff7315',
-        marginBottom: 16,
+        marginBottom: 12,
         textAlign: 'center',
-        paddingBottom: 8
     },
     voterSubtitle: {
         fontSize: 16,
         color: '#f6eefb',
-        paddingBottom: 1
+        fontWeight: '500',
+        textAlign: 'center',
+    },
+    voterSubtitleCompleted: {
+        color: '#4ecca3',
     },
     candidatesScroll: {
         flex: 1,
     },
     candidatesContainer: {
         paddingHorizontal: 24,
-        paddingBottom: 40,
+        paddingBottom: 24,
         gap: 12,
     },
     candidateCard: {
         backgroundColor: '#3a2650',
         borderRadius: 16,
-        paddingVertical: 20,
-        paddingHorizontal: 24,
-        alignItems: 'center',
-        borderWidth: 1,
+        paddingVertical: 18,
+        paddingHorizontal: 20,
+        borderWidth: 1.5,
         borderColor: 'rgba(246, 238, 251, 0.05)',
+    },
+    candidateCardSelected: {
+        borderColor: '#4ecca3',
+        backgroundColor: 'rgba(78, 204, 163, 0.12)',
+    },
+    candidateCardInner: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    candidateCardInnerMulti: {
+        flexDirection: 'row-reverse',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        width: '100%',
+    },
+    checkbox: {
+        width: 26,
+        height: 26,
+        borderRadius: 8,
+        borderWidth: 2,
+        borderColor: '#4a3563',
+        backgroundColor: '#2a1b38',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    checkboxSelected: {
+        borderColor: '#4ecca3',
+        backgroundColor: '#4ecca3',
     },
     candidateName: {
         fontSize: 20,
         fontWeight: 'bold',
         color: '#f6eefb',
-        paddingBottom: 1
+    },
+    candidateNameSelected: {
+        color: '#4ecca3',
+    },
+    footer: {
+        paddingHorizontal: 24,
+        paddingTop: 12,
+        paddingBottom: 24,
+        backgroundColor: 'rgba(42, 27, 56, 0.95)',
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(246, 238, 251, 0.08)',
+    },
+    confirmButton: {
+        backgroundColor: '#ff7315',
+        paddingVertical: 16,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        elevation: 4,
+        shadowColor: '#ff7315',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+    },
+    confirmButtonDisabled: {
+        backgroundColor: '#3a2650',
+        elevation: 0,
+        shadowOpacity: 0,
+    },
+    confirmButtonText: {
+        color: '#2a1b38',
+        fontSize: 18,
+        fontWeight: 'bold',
+    },
+    confirmButtonTextDisabled: {
+        color: '#b9a6cc',
     },
 });
