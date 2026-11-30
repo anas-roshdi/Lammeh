@@ -17,6 +17,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useGame } from '../context/GameContext';
 import { initDB, getRandomWord, getCategories } from '../services/DatabaseService';
 import { useAudioPlayer } from 'expo-audio';
+import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
+import GameAlert from '../components/GameAlert';
 
 const HOLD_DURATION = 1100;
 
@@ -30,6 +32,10 @@ export default function RoleRevealScreen({ navigation }: any) {
     const [localSecretWord, setLocalSecretWord] = useState<string>('');
     const [localImposters, setLocalImposters] = useState<string[]>([]);
     const [revealed, setRevealed] = useState(false);
+
+    // Confirmation dialog is only triggered once revealing has actually started
+    const shouldConfirm = currentPlayerIndex > 0 || revealed;
+    const { requestExit, exitAlertProps } = useConfirmExitRound(shouldConfirm);
 
     const holdProgress = useRef(new Animated.Value(0)).current;
 
@@ -194,7 +200,13 @@ export default function RoleRevealScreen({ navigation }: any) {
                 <View style={styles.header}>
                     <TouchableOpacity
                         style={styles.backButton}
-                        onPress={() => navigation.goBack()}
+                        onPress={() => {
+                            if (shouldConfirm) {
+                                requestExit();
+                            } else {
+                                navigation.goBack();
+                            }
+                        }}
                         activeOpacity={0.7}
                     >
                         <ChevronRight size={24} color="#b9a6cc" />
@@ -278,6 +290,9 @@ export default function RoleRevealScreen({ navigation }: any) {
                     </Text>
                 </View>
             </View>
+
+            {/* Confirmation alert when attempting to exit the round after reveal starts */}
+            <GameAlert {...exitAlertProps} />
         </SafeAreaView>
     );
 }

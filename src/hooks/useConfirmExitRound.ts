@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { BackHandler } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
@@ -6,15 +6,25 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
  * Hook to protect players from accidentally exiting an active game round.
  * Intercepts Android hardware back button using BackHandler inside useFocusEffect,
  * and provides state + helper handlers to show a custom GameAlert confirmation modal.
+ *
+ * @param shouldConfirm Whether back navigation should be intercepted. Defaults to true.
  */
-export function useConfirmExitRound() {
+export function useConfirmExitRound(shouldConfirm: boolean = true) {
     const navigation = useNavigation<any>();
     const [isExitAlertVisible, setIsExitAlertVisible] = useState(false);
+    const shouldConfirmRef = useRef(shouldConfirm);
+
+    useEffect(() => {
+        shouldConfirmRef.current = shouldConfirm;
+    }, [shouldConfirm]);
 
     // Intercept Android hardware back button while the screen has focus
     useFocusEffect(
         useCallback(() => {
             const onBackPress = () => {
+                if (!shouldConfirmRef.current) {
+                    return false; // Allow default back navigation
+                }
                 setIsExitAlertVisible(true);
                 return true; // Prevent default Android back navigation
             };
@@ -25,7 +35,7 @@ export function useConfirmExitRound() {
             );
 
             return () => subscription.remove();
-        }, [])
+        }, [shouldConfirm])
     );
 
     const requestExit = useCallback(() => {
