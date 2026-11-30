@@ -1,5 +1,8 @@
 # 🕵️‍♂️ Lammeh (لمّح) - Social Party Game
 
+
+>[Download](https://play.google.com/store/apps/details?id=com.anoosyhero.lammeh) on GooglePlay
+  
 <p align="center">
   <img src="screenshots/home.jpeg" alt="Lammeh Home Screen" width="300">
 </p>
@@ -41,13 +44,13 @@ Lammeh is an engaging offline multiplayer social deduction game designed for fri
 | :---: | :---: | :---: |
 | <img src="screenshots/Hinting.jpeg" width="250"> | <img src="screenshots/Guess.jpeg" width="250"> | <img src="screenshots/Results.jpeg" width="250"> |
 
-> **Note:** To see more images or download the latest release, visit the [Releases](#) section.
+> **Note:** To see more images or download the latest release, visit the [Releases](https://github.com/anas-roshdi/Lammeh/releases) section.
 
 ## 🚀 Installation & Setup
 
 1. Clone the repository:
    ```bash
-   git clone [https://github.com/anas-roshdi/lammeh-app.git](https://github.com/anas-roshdi/lammeh-app.git)
+   git clone https://github.com/anas-roshdi/lammeh-app.git
 2. Navigate to the project directory:
    ```bash
    cd lammeh-app
