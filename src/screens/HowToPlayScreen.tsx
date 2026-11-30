@@ -1,19 +1,22 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React from 'react';
-import { View,
+import {
+    View,
     Text,
     TouchableOpacity,
     StyleSheet,
-    
-    ScrollView } from 'react-native';
+    ScrollView,
+} from 'react-native';
 import {
     ChevronRight,
     Settings,
     EyeOff,
     Lightbulb,
     Vote,
-    Target
+    Target,
+    Star,
 } from 'lucide-react-native';
+import { SCORING } from '../constants/scoring';
 
 // Step data for the "How to Play" guide
 const PLAY_STEPS = [
@@ -21,7 +24,8 @@ const PLAY_STEPS = [
         id: '1',
         icon: <Settings size={24} color="#ff7315" />,
         title: '1. الإعداد واختيار الفئة',
-        description: 'اختر فئة الكلمات التي ستلعبون بها ثم أضف أسماء اللاعبين (3 على الأقل)، وحدد عدد "الضائعين".',
+        // Max impostors cap (floor(N/2)) and random mode are described in the scoring section
+        description: 'اختر فئة الكلمات التي ستلعبون بها ثم أضف أسماء اللاعبين (3 على الأقل)، وحدد عدد "الضائعين" (أو اختر العدد العشوائي).',
     },
     {
         id: '2',
@@ -33,19 +37,22 @@ const PLAY_STEPS = [
         id: '3',
         icon: <Lightbulb size={24} color="#ff7315" />,
         title: '3. وقت التلميحات',
+        // Tip about hint quality is in the scoring section below
         description: 'بالترتيب، يقول كل لاعب "كلمة واحدة فقط" تلمّح للكلمة السرية. الهدف إثبات أنك تعرفها دون أن تفضحها للضائع!',
     },
     {
         id: '4',
         icon: <Vote size={24} color="#4ecca3" />,
         title: '4. النقاش والتصويت',
-        description: 'بعد انتهاء التلميحات، تناقشوا ثم يصوت كل لاعب سراً للشخص الذي يشك بأنه "الضائع".',
+        // Fixed: each player votes for N players equal to the imposter count, not just one
+        description: 'بعد انتهاء التلميحات، تناقشوا ثم يصوت كل لاعب سراً على عدد من اللاعبين يساوي عدد الضائعين في الجولة.',
     },
     {
         id: '5',
         icon: <Target size={24} color="#ff7315" />,
         title: '5. فرصة الضائع',
-        description: ' تُعطى له فرصة لتخمين الكلمة السرية الحقيقية لكسب النقاط!',
+        // Fixed: plural "الضائعون" because there can be more than one imposter
+        description: 'بعد كشف نتائج التصويت، يحصل الضائعون على فرصة لتخمين الكلمة السرية الحقيقية لكسب نقاط إضافية!',
     },
 ];
 
@@ -75,7 +82,7 @@ export default function HowToPlayScreen({ navigation }: any) {
                     </Text>
                 </View>
 
-                {/* Steps List */}
+                {/* Steps + Scoring Section */}
                 <ScrollView
                     style={styles.scrollArea}
                     contentContainerStyle={styles.scrollContent}
@@ -92,6 +99,64 @@ export default function HowToPlayScreen({ navigation }: any) {
                             </View>
                         </View>
                     ))}
+
+                    {/* Scoring Section — values come from SCORING constants, never hard-coded */}
+                    <View style={styles.scoringCard}>
+                        <View style={styles.scoringHeader}>
+                            <Star size={24} color="#f7c948" />
+                            <Text style={styles.scoringTitle}>نظام النقاط</Text>
+                        </View>
+
+                        {/* Normal players */}
+                        <Text style={styles.scoringSubtitle}>اللاعب العادي</Text>
+                        <Text style={styles.scoringRow}>
+                            <Text style={styles.scoringPlus}>+{SCORING.CORRECT_VOTE} </Text>
+                            <Text style={styles.scoringText}>عن كل ضائع يختاره بشكل صحيح في التصويت</Text>
+                        </Text>
+
+                        {/* Imposter */}
+                        <Text style={[styles.scoringSubtitle, styles.scoringSubtitleSecond]}>الضائع</Text>
+                        <Text style={styles.scoringRow}>
+                            <Text style={styles.scoringPlus}>+{SCORING.IMPOSTER_NO_VOTES} </Text>
+                            <Text style={styles.scoringText}>إذا لم يختره أحد في التصويت</Text>
+                        </Text>
+                        <Text style={styles.scoringRow}>
+                            <Text style={styles.scoringPlus}>+{SCORING.IMPOSTER_WORD_GUESS} </Text>
+                            <Text style={styles.scoringText}>إذا خمّن الكلمة السرية بشكل صحيح</Text>
+                        </Text>
+                        <Text style={styles.scoringRow}>
+                            <Text style={styles.scoringPlus}>+{SCORING.IMPOSTER_FOUND_IMPOSTER} </Text>
+                            <Text style={styles.scoringText}>عن كل ضائع آخر يختاره (الضائعون لا يعرفون بعضهم!)</Text>
+                        </Text>
+
+                        {/* Penalty — hidden automatically when value is 0 */}
+                        {SCORING.INNOCENT_MOST_VOTED_PENALTY > 0 && (
+                            <Text style={styles.scoringRow}>
+                                <Text style={styles.scoringMinus}>−{SCORING.INNOCENT_MOST_VOTED_PENALTY} </Text>
+                                <Text style={styles.scoringText}>خصم من اللاعع البريء الذي يحصل وحده على أعلى عدد من الأصوات</Text>
+                            </Text>
+                        )}
+
+                        <View style={styles.scoringDivider} />
+
+                        {/* Rules */}
+                        <Text style={styles.scoringRuleText}>
+                            🗳️ يختار كل لاعب في التصويت عدداً من اللاعبين يساوي عدد الضائعين في الجولة.
+                        </Text>
+                        <Text style={styles.scoringRuleText}>
+                            👥 عدد الضائعين لا يتجاوز نصف اللاعبين؛ وفي الوضع العشوائي يتغير في كل جولة.
+                        </Text>
+                        <Text style={styles.scoringRuleText}>
+                            📈 النقاط تتراكم بين الجولات حتى تضغط "إنهاء اللعبة".
+                        </Text>
+
+                        <View style={styles.scoringDivider} />
+
+                        {/* Tip */}
+                        <Text style={styles.scoringTip}>
+                            💡 نصيحة: اجعل تلميحك مرتبطاً بالكلمة، فالتلميح البعيد يفسد الجولة على الجميع!
+                        </Text>
+                    </View>
                 </ScrollView>
 
             </View>
@@ -145,7 +210,7 @@ const styles = StyleSheet.create({
         fontWeight: '900',
         color: '#ff7315',
         marginBottom: 8,
-        paddingBottom: 20
+        paddingBottom: 20,
     },
     introText: {
         fontSize: 14,
@@ -188,12 +253,84 @@ const styles = StyleSheet.create({
         color: '#f6eefb',
         marginBottom: 6,
         textAlign: 'right',
-        paddingBottom: 1
+        paddingBottom: 1,
     },
     stepDescription: {
         fontSize: 13,
         color: '#b9a6cc',
         textAlign: 'right',
         lineHeight: 20,
+    },
+
+    // --- Scoring Section ---
+    scoringCard: {
+        backgroundColor: '#3a2650',
+        borderRadius: 20,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: 'rgba(247, 201, 72, 0.15)', // Gold tint to visually distinguish it
+    },
+    scoringHeader: {
+        flexDirection: 'row-reverse',
+        alignItems: 'center',
+        gap: 10,
+        marginBottom: 16,
+    },
+    scoringTitle: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: '#f7c948', // Gold to match the star icon
+        textAlign: 'right',
+    },
+    scoringSubtitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#f6eefb',
+        textAlign: 'right',
+        marginBottom: 6,
+        marginTop: 4,
+    },
+    scoringSubtitleSecond: {
+        marginTop: 12,
+    },
+    scoringRow: {
+        textAlign: 'right',
+        marginBottom: 4,
+        lineHeight: 20,
+        flexDirection: 'row-reverse', // Keeps RTL for inline Text children
+    },
+    scoringPlus: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#4ecca3', // Teal for positive points
+    },
+    scoringMinus: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#ff4b4b', // Red for penalty
+    },
+    scoringText: {
+        fontSize: 13,
+        color: '#b9a6cc',
+        lineHeight: 20,
+    },
+    scoringDivider: {
+        height: 1,
+        backgroundColor: 'rgba(246, 238, 251, 0.08)',
+        marginVertical: 12,
+    },
+    scoringRuleText: {
+        fontSize: 13,
+        color: '#b9a6cc',
+        textAlign: 'right',
+        lineHeight: 22,
+        marginBottom: 4,
+    },
+    scoringTip: {
+        fontSize: 13,
+        color: '#f7c948',
+        textAlign: 'right',
+        lineHeight: 22,
+        fontStyle: 'italic',
     },
 });
