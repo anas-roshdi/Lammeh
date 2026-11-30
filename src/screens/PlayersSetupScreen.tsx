@@ -2,6 +2,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
+import { getMaxImposters, drawRandomImposters } from '../constants/scoring';
 import {
     View,
     Text,
@@ -20,7 +21,7 @@ import GameAlert from '../components/GameAlert';
 const MIN_PLAYERS = 3;
 
 export default function PlayersSetupScreen({ navigation }: any) {
-    const { players, setPlayers, setImpostersCount, startNewRound } = useGame();
+    const { players, setPlayers, setImpostersCount, setIsRandomImposters, startNewRound } = useGame();
     const [localPlayers, setLocalPlayers] = useState<string[]>(players || []);
     const [localImposters, setLocalImposters] = useState<number>(1);
     const [inputValue, setInputValue] = useState('');
@@ -28,8 +29,8 @@ export default function PlayersSetupScreen({ navigation }: any) {
     // State for the custom duplicate-name alert dialog
     const [alertVisible, setAlertVisible] = useState(false);
 
-    // حساب الحد الأقصى للغرباء (يجب أن يتبقى شخص واحد على الأقل داخل السالفة)
-    const maxImposters = Math.max(1, localPlayers.length - 1);
+    // Max imposters allowed based on total players count
+    const maxImposters = getMaxImposters(localPlayers.length);
     const canStart = localPlayers.length >= MIN_PLAYERS;
 
     const clampedImposters = useMemo(
@@ -88,14 +89,16 @@ export default function PlayersSetupScreen({ navigation }: any) {
             return;
         }
 
-        // تحديد العدد النهائي للضائعين
+        // Save random toggle choice to context
+        setIsRandomImposters(random);
+
+        // Determine imposter count for first round
         let finalImpostersCount = clampedImposters;
         if (random) {
-            // توليد رقم عشوائي بين 1 والحد الأقصى للضائعين
-            finalImpostersCount = Math.floor(Math.random() * maxImposters) + 1;
+            finalImpostersCount = drawRandomImposters(localPlayers.length);
         }
 
-        // حفظ البيانات النهائية في الذاكرة المركزية
+        // Save state to context
         setPlayers(localPlayers);
         setImpostersCount(finalImpostersCount);
 
@@ -103,7 +106,7 @@ export default function PlayersSetupScreen({ navigation }: any) {
         // always draws a fresh selection, even if the player list hasn't changed.
         startNewRound();
 
-        // الانتقال لبدء الجولة
+        // Navigate to role reveal
         navigation.navigate('RoleReveal');
     }
 
@@ -131,6 +134,8 @@ export default function PlayersSetupScreen({ navigation }: any) {
         const newPlayers = localPlayers.filter((_, i) => i !== index);
         setLocalPlayers(newPlayers);
         savePlayers(newPlayers);
+        const newMax = getMaxImposters(newPlayers.length);
+        setLocalImposters((prev) => Math.min(prev, newMax));
     }
 
     return (

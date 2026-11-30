@@ -13,6 +13,7 @@ import { ChevronRight, Users, Check } from 'lucide-react-native';
 import { useGame } from '../context/GameContext';
 import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
 import GameAlert from '../components/GameAlert';
+import { SCORING } from '../constants/scoring';
 
 export default function VotingPhaseScreen({ navigation }: any) {
     // Intercept back navigation and confirm before exiting the round
@@ -65,19 +66,24 @@ export default function VotingPhaseScreen({ navigation }: any) {
             // ALL PLAYERS HAVE VOTED - CALCULATE SCORES
             // ==========================================
 
-            // 1. Normal players get +100 points for each correctly guessed imposter
+            // 1. Normal players get +CORRECT_VOTE for each correctly picked imposter
+            //    Imposters get +IMPOSTER_FOUND_IMPOSTER for each other imposter picked
             safePlayers.forEach((player) => {
-                if (!imposters.includes(player)) {
-                    const voterChoices = updatedVotes[player] || [];
-                    voterChoices.forEach((chosen) => {
-                        if (imposters.includes(chosen)) {
-                            updateScore(player, 100);
+                const voterChoices = updatedVotes[player] || [];
+                const isImposter = imposters.includes(player);
+
+                voterChoices.forEach((chosen) => {
+                    if (imposters.includes(chosen)) {
+                        if (!isImposter) {
+                            updateScore(player, SCORING.CORRECT_VOTE);
+                        } else if (chosen !== player) {
+                            updateScore(player, SCORING.IMPOSTER_FOUND_IMPOSTER);
                         }
-                    });
-                }
+                    }
+                });
             });
 
-            // 2. Imposters who received ZERO votes across all players get +100 points
+            // 2. Imposters who received ZERO votes across all players get +IMPOSTER_NO_VOTES
             imposters.forEach((imposter) => {
                 let votesReceived = 0;
                 Object.values(updatedVotes).forEach((voterChoices) => {
@@ -86,9 +92,47 @@ export default function VotingPhaseScreen({ navigation }: any) {
                     }
                 });
                 if (votesReceived === 0) {
-                    updateScore(imposter, 100);
+                    updateScore(imposter, SCORING.IMPOSTER_NO_VOTES);
                 }
             });
+
+            // 3. Penalty for innocent player who is the single most-voted player
+            if (SCORING.INNOCENT_MOST_VOTED_PENALTY > 0) {
+                const voteCounts: Record<string, number> = {};
+                safePlayers.forEach((p) => {
+                    voteCounts[p] = 0;
+                });
+
+                Object.values(updatedVotes).forEach((voterChoices) => {
+                    voterChoices.forEach((candidate) => {
+                        if (voteCounts[candidate] !== undefined) {
+                            voteCounts[candidate] += 1;
+                        }
+                    });
+                });
+
+                let maxVotes = 0;
+                Object.values(voteCounts).forEach((count) => {
+                    if (count > maxVotes) {
+                        maxVotes = count;
+                    }
+                });
+
+                // Apply penalty only if maxVotes > 0 and there is a single player with maxVotes (no tie)
+                if (maxVotes > 0) {
+                    const topVotedPlayers = Object.keys(voteCounts).filter(
+                        (p) => voteCounts[p] === maxVotes
+                    );
+
+                    if (topVotedPlayers.length === 1) {
+                        const mostVoted = topVotedPlayers[0];
+                        // Only deduct if the most-voted player is innocent
+                        if (!imposters.includes(mostVoted)) {
+                            updateScore(mostVoted, -SCORING.INNOCENT_MOST_VOTED_PENALTY);
+                        }
+                    }
+                }
+            }
 
             // Proceed to reveal screen
             navigation.replace('ImposterReveal');
@@ -173,11 +217,8 @@ export default function VotingPhaseScreen({ navigation }: any) {
                                     }
                                 }}
                             >
-                                <View style={[
-                                    styles.candidateCardInner,
-                                    isMultiVote && styles.candidateCardInnerMulti
-                                ]}>
-                                    {isMultiVote && (
+                                {isMultiVote && (
+                                    <View style={styles.checkboxContainer} pointerEvents="none">
                                         <View style={[
                                             styles.checkbox,
                                             isSelected && styles.checkboxSelected
@@ -186,14 +227,14 @@ export default function VotingPhaseScreen({ navigation }: any) {
                                                 <Check size={16} color="#16362b" strokeWidth={3} />
                                             )}
                                         </View>
-                                    )}
-                                    <Text style={[
-                                        styles.candidateName,
-                                        isMultiVote && isSelected && styles.candidateNameSelected,
-                                    ]}>
-                                        {name}
-                                    </Text>
-                                </View>
+                                    </View>
+                                )}
+                                <Text style={[
+                                    styles.candidateName,
+                                    isMultiVote && isSelected && styles.candidateNameSelected,
+                                ]}>
+                                    {name}
+                                </Text>
                             </TouchableOpacity>
                         );
                     })}
@@ -325,23 +366,24 @@ const styles = StyleSheet.create({
         backgroundColor: '#3a2650',
         borderRadius: 16,
         paddingVertical: 18,
-        paddingHorizontal: 20,
+        paddingHorizontal: 54,
         borderWidth: 1.5,
         borderColor: 'rgba(246, 238, 251, 0.05)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
     },
     candidateCardSelected: {
         borderColor: '#4ecca3',
         backgroundColor: 'rgba(78, 204, 163, 0.12)',
     },
-    candidateCardInner: {
-        alignItems: 'center',
+    checkboxContainer: {
+        position: 'absolute',
+        right: 18,
+        top: 0,
+        bottom: 0,
         justifyContent: 'center',
-    },
-    candidateCardInnerMulti: {
-        flexDirection: 'row-reverse',
-        justifyContent: 'space-between',
         alignItems: 'center',
-        width: '100%',
     },
     checkbox: {
         width: 26,
@@ -361,6 +403,7 @@ const styles = StyleSheet.create({
         fontSize: 20,
         fontWeight: 'bold',
         color: '#f6eefb',
+        textAlign: 'center',
     },
     candidateNameSelected: {
         color: '#4ecca3',

@@ -15,6 +15,7 @@ import { useGame } from '../context/GameContext';
 import { initDB } from '../services/DatabaseService';
 import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
 import GameAlert from '../components/GameAlert';
+import { SCORING } from '../constants/scoring';
 
 export default function ImposterGuessScreen({ navigation }: any) {
     // Intercept back navigation and confirm before exiting the round
@@ -65,9 +66,9 @@ export default function ImposterGuessScreen({ navigation }: any) {
     }, [selectedCategoryId, secretWord]);
 
     const handleWordGuess = (selectedWord: string) => {
-        // Rule: If the imposter guesses the correct secret word, they get 100 points
+        // Rule: If the imposter guesses the correct secret word, award points
         if (selectedWord === secretWord) {
-            updateScore(currentImposterName, 100);
+            updateScore(currentImposterName, SCORING.IMPOSTER_WORD_GUESS);
         }
 
         if (imposterIndex < totalImposters - 1) {

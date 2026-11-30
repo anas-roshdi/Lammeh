@@ -19,13 +19,24 @@ import { initDB, getRandomWord, getCategories } from '../services/DatabaseServic
 import { useAudioPlayer } from 'expo-audio';
 import { useConfirmExitRound } from '../hooks/useConfirmExitRound';
 import GameAlert from '../components/GameAlert';
+import { getMaxImposters, drawRandomImposters } from '../constants/scoring';
 
 const HOLD_DURATION = 1100;
 
 export default function RoleRevealScreen({ navigation }: any) {
     // secretWord and imposters are intentionally NOT read from context here —
     // startNewRound() clears them before navigation so we always fetch fresh values.
-    const { players, impostersCount, selectedCategoryId, setSecretWord, setImposters, categoryPool, setSelectedCategoryId } = useGame();
+    const {
+        players,
+        impostersCount,
+        setImpostersCount,
+        isRandomImposters,
+        selectedCategoryId,
+        setSecretWord,
+        setImposters,
+        categoryPool,
+        setSelectedCategoryId
+    } = useGame();
 
     const [isLoading, setIsLoading] = useState(true);
     const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
@@ -80,8 +91,21 @@ export default function RoleRevealScreen({ navigation }: any) {
 
                 // Randomly distribute the "imposter" role
                 const safePlayers = players && players.length > 0 ? [...players] : ["لاعب افتراضي"];
+                let finalCount = impostersCount;
+
+                if (isRandomImposters) {
+                    finalCount = drawRandomImposters(safePlayers.length);
+                    setImpostersCount(finalCount);
+                } else {
+                    const maxAllowed = getMaxImposters(safePlayers.length);
+                    finalCount = Math.min(finalCount, maxAllowed);
+                    if (finalCount !== impostersCount) {
+                        setImpostersCount(finalCount);
+                    }
+                }
+
                 const shuffledPlayers = shuffle(safePlayers);
-                const pickedImposters = shuffledPlayers.slice(0, impostersCount || 1);
+                const pickedImposters = shuffledPlayers.slice(0, finalCount || 1);
 
                 setLocalImposters(pickedImposters);
                 setImposters(pickedImposters);
@@ -100,7 +124,7 @@ export default function RoleRevealScreen({ navigation }: any) {
         setupRound();
 
         // Include all necessary dependencies
-    }, [players, impostersCount, selectedCategoryId, categoryPool]);
+    }, [players, impostersCount, selectedCategoryId, categoryPool, isRandomImposters]);
 
     const PLAYER_TOTAL = players?.length || 1;
     const PLAYER_INDEX = currentPlayerIndex + 1;

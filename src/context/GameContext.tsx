@@ -1,9 +1,11 @@
 import React, { createContext, useState, useContext, ReactNode } from 'react';
 import { SavedGame, clearGame } from '../services/GameStorage';
+import { getMaxImposters } from '../constants/scoring';
 
 interface GameContextType {
     players: string[];
     impostersCount: number;
+    isRandomImposters: boolean;
     selectedCategoryId: number | null;
     secretWord: string | null;
     imposters: string[];
@@ -13,6 +15,7 @@ interface GameContextType {
 
     setPlayers: (players: string[]) => void;
     setImpostersCount: (count: number) => void;
+    setIsRandomImposters: (val: boolean) => void;
     setSelectedCategoryId: (id: number | null) => void;
     setSecretWord: (word: string | null) => void;
     setImposters: (imposters: string[]) => void;
@@ -35,6 +38,7 @@ const GameContext = createContext<GameContextType | undefined>(undefined);
 export const GameProvider = ({ children }: { children: ReactNode }) => {
     const [players, setPlayers] = useState<string[]>([]);
     const [impostersCount, setImpostersCount] = useState<number>(1);
+    const [isRandomImposters, setIsRandomImposters] = useState<boolean>(false);
     const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
     const [secretWord, setSecretWord] = useState<string | null>(null);
     const [imposters, setImposters] = useState<string[]>([]);
@@ -52,6 +56,7 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
     const resetGame = () => {
         setPlayers([]);
         setImpostersCount(1);
+        setIsRandomImposters(false);
         setSelectedCategoryId(null);
         setSecretWord(null);
         setImposters([]);
@@ -84,7 +89,9 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
     // sets the next round to roundsCompleted + 1, and clears round state.
     const restoreGame = (snapshot: SavedGame) => {
         setPlayers(snapshot.players);
-        setImpostersCount(snapshot.impostersCount);
+        const maxAllowed = getMaxImposters(snapshot.players.length);
+        setImpostersCount(Math.min(snapshot.impostersCount, maxAllowed));
+        setIsRandomImposters(false);
         setScores(snapshot.scores);
         setCurrentRound(snapshot.roundsCompleted + 1);
         setSecretWord(null);
@@ -107,8 +114,8 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
     return (
         <GameContext.Provider
             value={{
-                players, impostersCount, selectedCategoryId, secretWord, imposters, currentRound, scores, categoryPool,
-                setPlayers, setImpostersCount, setSelectedCategoryId, setSecretWord, setImposters, updateScore, setCategoryPool,
+                players, impostersCount, isRandomImposters, selectedCategoryId, secretWord, imposters, currentRound, scores, categoryPool,
+                setPlayers, setImpostersCount, setIsRandomImposters, setSelectedCategoryId, setSecretWord, setImposters, updateScore, setCategoryPool,
                 resetGame, nextRoundContext, startNewRound, restoreGame, getSnapshot,
             }}
         >

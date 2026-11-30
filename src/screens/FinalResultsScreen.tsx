@@ -101,7 +101,9 @@ export default function FinalResultsScreen({ navigation }: any) {
                                 </Text>
 
                                 <View style={styles.scoreContainer}>
-                                    <Text style={styles.scoreNumber}>{player.score}</Text>
+                                    <Text style={styles.scoreNumber}>
+                                        {player.score < 0 ? `\u200E${player.score}` : player.score}
+                                    </Text>
                                     <Text style={styles.scoreText}>نقطة</Text>
                                 </View>
                             </View>
